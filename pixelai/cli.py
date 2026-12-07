@@ -194,6 +194,8 @@ def _build_workflow_preview(args: argparse.Namespace, output) -> dict:
         raise ValueError("--outline-check requires --against with the approved silhouette")
     if args.outline_check and args.edge_only:
         raise ValueError("--outline-check adds a border; --edge-only recolors one. Choose one.")
+    if args.require_inner_rim and not args.outline_check:
+        raise ValueError("--require-inner-rim requires --outline-check")
     if args.keep_open and not args.outline_check:
         raise ValueError("--keep-open requires --outline-check")
     if args.edge_only and not args.against:
@@ -233,7 +235,8 @@ def _build_workflow_preview(args: argparse.Namespace, output) -> dict:
                            clusters=args.clusters, steps=args.steps, mark_changes=args.mark_changes,
                            values=args.values, stroke_reviews=stroke_reviews, stroke_option=args.stroke_option,
                            reference_path=args.reference, native_shape=native_shape, guided_marks=marks,
-                           outline_check=args.outline_check, keep_open=args.keep_open)
+                           outline_check=args.outline_check, keep_open=args.keep_open,
+                           require_inner_rim=args.require_inner_rim)
     result["warnings"] = warnings
     result["previous_warnings"] = previous_warnings
     if guidance is not None:

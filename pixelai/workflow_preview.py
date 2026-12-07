@@ -106,6 +106,58 @@ def _check_edge_only(before, after):
             "violations": violations, "examples": examples}
 
 
+_ORTHOGONAL = ((0, -1), (-1, 0), (1, 0), (0, 1))
+_RIM_COLOR = "#ff947d"
+
+
+def _required_rims(baseline, seeds, frame):
+    """Select distinct enclosed holes and the transparent side of each rim."""
+    openings = []
+    seen = set()
+    for x, y in seeds:
+        origin = (x, y)
+        if origin in seen:
+            continue
+        label = f"--require-inner-rim {x} {y} (frame {frame})"
+        if not baseline.in_bounds(x, y) or baseline.get_pixel(x, y)[3]:
+            raise ValueError(f"{label} must select a transparent baseline pixel")
+        hole = {origin}
+        boundary = set()
+        todo = [origin]
+        while todo:
+            u, v = todo.pop()
+            if u in (0, baseline.width - 1) or v in (0, baseline.height - 1):
+                raise ValueError(f"{label} connects to the canvas edge; use --keep-open for an open notch")
+            for dx, dy in _ORTHOGONAL:
+                nx, ny = u + dx, v + dy
+                if baseline.get_pixel(nx, ny)[3]:
+                    boundary.add((u, v))
+                elif (nx, ny) not in hole:
+                    hole.add((nx, ny))
+                    todo.append((nx, ny))
+        center = hole - boundary
+        if not center:
+            raise ValueError(f"{label} has no room for a 1px rim and an open center; widen the baseline hole")
+        seen.update(hole)
+        openings.append((origin, sorted(boundary, key=lambda p: (p[1], p[0])), center))
+    return openings
+
+
+def _review_rims(after, openings):
+    records = []
+    all_missing = []
+    for origin, boundary, center in openings:
+        missing = [p for p in boundary if after.get_pixel(*p)[3] != 255]
+        open_pixels = sum(not after.get_pixel(*p)[3] for p in center)
+        records.append({
+            "selection": list(origin), "expected_pixels": len(boundary),
+            "missing_pixels": len(missing), "missing_examples": [list(p) for p in missing[:24]],
+            "transparent_center_pixels": open_pixels, "passed": not missing and open_pixels > 0,
+        })
+        all_missing.extend(missing)
+    return records, all_missing
+
+
 def _check_outline_stage(before, after, keep_open):
     """Compare final art to the deliberately unoutlined body on the same grid."""
     violations = {"body_changed": 0, "outside_one_pixel": 0, "gap_filled": 0}
@@ -255,7 +307,7 @@ def write_preview(frames, output, *, indices=None, previous=None, zoom=4,
                   background=None, edge_only=False, scene_path=None, scene_position=None, ground_at=None, clusters=False, steps=None,
                   mark_changes=False, values=False, stroke_reviews=None, stroke_option=None,
                   reference_path=None, native_shape=False, guided_marks=None,
-                  outline_check=False, keep_open=None):
+                  outline_check=False, keep_open=None, require_inner_rim=None):
     """Write native, integer-zoom and silhouette views to a new PNG path."""
     path = Path(output)
     if path.suffix.lower() != ".png":
@@ -277,6 +329,8 @@ def write_preview(frames, output, *, indices=None, previous=None, zoom=4,
         raise ValueError("--outline-check requires --against with the approved silhouette")
     if outline_check and edge_only:
         raise ValueError("Choose either --outline-check or --edge-only")
+    if require_inner_rim and not outline_check:
+        raise ValueError("--require-inner-rim requires --outline-check")
     if keep_open and not outline_check:
         raise ValueError("--keep-open requires --outline-check")
     gaps = list(dict.fromkeys(tuple(p) for p in (keep_open or ())))
@@ -296,6 +350,9 @@ def write_preview(frames, output, *, indices=None, previous=None, zoom=4,
         for x, y in gaps:
             if not previous[index].in_bounds(x, y) or previous[index].get_pixel(x, y)[3]:
                 raise ValueError(f"--keep-open {x} {y} must select a transparent pixel in the baseline (frame {index})")
+
+    rims = {index: _required_rims(previous[index], require_inner_rim, index)
+            for index in indices} if require_inner_rim else {}
 
     width = max(frames[n].width for n in indices)
     height = max(frames[n].height for n in indices)
@@ -353,6 +410,8 @@ def write_preview(frames, output, *, indices=None, previous=None, zoom=4,
     include_guided_map = any(points for frames in guided_marks.values() for points in frames.values())
     if include_guided_map:
         columns += ((f"{zoom}X Review Map", max(158, width * zoom)),)
+    if rims:
+        columns += ((f"{zoom}X Inner Rims", max(142, width * zoom)),)
     if mark_changes:
         columns += ((f"{zoom}X Changes", max(180, width * zoom)),)
     padding, header, row_label = 10, 26, 18
@@ -394,7 +453,12 @@ def write_preview(frames, output, *, indices=None, previous=None, zoom=4,
             if edge_only:
                 comparisons[-1]["edge_only"] = _check_edge_only(previous[index], frames[index])
             if outline_check:
-                comparisons[-1]["outline_check"] = _check_outline_stage(previous[index], frames[index], gaps)
+                outline = _check_outline_stage(previous[index], frames[index], gaps)
+                comparisons[-1]["outline_check"] = outline
+                if rims:
+                    records, missing_rim = _review_rims(frames[index], rims[index])
+                    outline["inner_rims"] = records
+                    outline["passed"] = outline["passed"] and all(rim["passed"] for rim in records)
             variants.insert(0, ("Previous", before))
         for label, sprite in variants:
             draw.text((padding, y), f"Frame {index} / {label}", fill="#bcd2f2")
@@ -480,6 +544,20 @@ def write_preview(frames, output, *, indices=None, previous=None, zoom=4,
                 views += (view,)
                 guided_panels.append({"frame": index, "revision": label.lower(),
                                       "rect": [left, y + row_label, *view.size]})
+            if rims:
+                left = lefts[len(views)]
+                if label == "Current":
+                    rim_view = Image.new("RGB", sprite.size, INK)
+                    rim_view.paste("#687381", (0, 0, *sprite.size), _shape(sprite))
+                    for point in missing_rim:
+                        rim_view.putpixel(point, ImageColor.getrgb(_RIM_COLOR))
+                    views += (rim_view.resize((sprite.width * zoom, sprite.height * zoom),
+                                              Image.Resampling.NEAREST),)
+                    note = f"{len(missing_rim)} missing" if missing_rim else (
+                        "Center closed" if any(not r["transparent_center_pixels"] for r in records) else "Rim complete")
+                    draw.text((left, y), note, fill=_RIM_COLOR if missing_rim else "#bcd2f2")
+                else:
+                    views += (None,)
             if mark_changes:
                 left = lefts[-1]
                 if label == "Current":

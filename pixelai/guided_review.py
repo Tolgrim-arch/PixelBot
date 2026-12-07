@@ -163,7 +163,8 @@ def sprite_construction_workflow():
              "instruction": "Add the outer outline and, where the shape calls for it, the inner rims. "
                             "Do not replace the body pixels or close the defining gaps.",
              "check": ["--against", "SILHOUETTE.json", "--outline-check"],
-             "protect_opening": ["--keep-open", "X", "Y"]},
+             "protect_opening": ["--keep-open", "X", "Y"],
+             "require_inner_rim": ["--require-inner-rim", "X", "Y"]},
             {"id": "details",
              "instruction": "Add material, light, shadow and accents only after the outline reads at 1X. "
                             "Compare the result with the outlined draft so details do not obscure the form."},

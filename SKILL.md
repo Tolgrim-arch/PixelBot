@@ -34,7 +34,7 @@ identical frames can be intentional pauses.
 
 ## Guided review before polishing
 
-Before outlining, build and inspect a **flat, unoutlined silhouette at 1X** on the final native grid. A thin tooth, hook or tip must have a visible body pixel of its own; do not represent it only with two outline pixels. Reserve space for the border and the gaps. When a hole needs an inner rim, leave room for it in the unoutlined shape; verify the opening still reads at 1X. Add a 1px outline to the transparent pixels around that body, then add material and detail. Use `workflow preview --against SILHOUETTE --outline-check --keep-open X Y` to check the outline-only pass.
+Before outlining, build and inspect a **flat, unoutlined silhouette at 1X** on the final native grid. A thin tooth, hook or tip must have a visible body pixel of its own; do not represent it only with two outline pixels. Reserve space for the border and the gaps. When a hole needs an inner rim, leave room for it in the unoutlined shape; verify the opening still reads at 1X. Use `--require-inner-rim X Y` to audit a selected enclosed opening; use `--keep-open` for open notches. Add a 1px outline to the transparent pixels around that body, then add material and detail. Use `workflow preview --against SILHOUETTE --outline-check --keep-open X Y` to check the outline-only pass.
 
 
 For item and character flags, follow the [pixel fault review workflow](docs/reconocimiento-de-fallos.md): detect, inspect at 1X, classify, repair only a copy, then verify. Record intentional flags instead of deleting them to clear the report.

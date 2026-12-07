@@ -197,6 +197,8 @@ def register(sub, *, preview):
                        help="With --against, preserve every original body pixel; allow only a 1px outline on transparency.")
     check.add_argument("--keep-open", type=int, nargs=2, action="append", metavar=("X", "Y"),
                        help="With --outline-check, require a native position to remain transparent. Repeat as needed.")
+    check.add_argument("--require-inner-rim", type=int, nargs=2, action="append", metavar=("X", "Y"),
+                       help="With --outline-check, require a 1px inner rim around the baseline hole at X Y. Repeat for other holes.")
     check.add_argument("--steps", nargs=5, metavar=("SIDE", "X", "Y", "W", "H"),
                        help="Measure silhouette step lengths in one native-pixel selection (side: top, bottom, left, right).")
     check.add_argument("--stroke-steps", action="store_true",

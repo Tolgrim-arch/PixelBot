@@ -32,7 +32,7 @@ o píxeles de borde. El comando no certifica que esa decisión sea acertada.
 4. Compara el contorno con el borrador original al mismo tamaño. Después, en otra pasada, añade el material, la luz y los detalles, sin perder la lectura a 1×.
 
 ```sh
-pixelai workflow preview samples/revision-de-fallos/llave-contorno.json --against samples/revision-de-fallos/llave-silueta.json --outline-check --keep-open 5 6 --keep-open 6 8 --keep-open 14 10 --profile item --mark-changes -o llave-outline.png
+pixelai workflow preview samples/revision-de-fallos/llave-contorno.json --against samples/revision-de-fallos/llave-silueta.json --outline-check --require-inner-rim 5 6 --keep-open 14 10 --profile item --mark-changes -o llave-outline.png
 ```
 
 `--outline-check` es opcional para la **pasada de contorno**, no para una
@@ -41,7 +41,16 @@ se añade outline, o si se añaden píxeles que no son vecinos directos del
 cuerpo original. `--keep-open` se puede repetir para proteger posiciones
 transparentes, como el centro del aro y la separación entre los dientes.
 No prueba que el contorno esté completo ni que la llave se reconozca: revisa
-también la lámina a 1×. El JSON de los perfiles `item` y `character` registra este orden en
+también la lámina a 1×. Cuando el diseño necesite un borde interior continuo, usa
+`--require-inner-rim X Y`: el punto selecciona un hueco cerrado de la
+silueta base. PixelBot comprueba la franja interior de un píxel y que quede
+un centro transparente. **Inner Rims** marca en coral lo que falta, y
+`outline_check.inner_rims` da las coordenadas nativas. Si no cabe el borde,
+agranda la abertura en la silueta. Para muescas abiertas, como la separación
+entre los dientes, sigue usando `--keep-open`. Este control es optativo:
+un hueco que no necesita tinta no debe marcarse.
+
+El JSON de los perfiles `item` y `character` registra este orden en
 `guided_review.construction_workflow` (`silhouette → outline → details`).
 El flujo de detección de fallos se registra por separado; no reemplaza el
 orden de construcción. No combines `--outline-check` con `--edge-only`, que revisa una

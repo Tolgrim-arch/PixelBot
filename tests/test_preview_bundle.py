@@ -112,3 +112,47 @@ def test_bundle_and_single_png_are_exclusive(capsys, tmp_path):
     assert error.value.code == 2
     assert json.loads(capsys.readouterr().err)["error_code"] == "invalid_arguments"
     assert not p.exists()
+
+
+def test_inner_rim_distinguishes_complete_and_exterior_only_in_bundles(capsys, tmp_path):
+    silhouette = SOURCE / "llave-silueta.json"
+    good = SOURCE / "llave-contorno.json"
+    exterior = json.loads(good.read_bytes())
+    exterior["post"][0]["exterior_only"] = True
+    bad = tmp_path / "solo-exterior.json"
+    bad.write_text(json.dumps(exterior), encoding="utf-8")
+    common = ("--against", silhouette, "--outline-check", "--keep-open", 14, 10)
+    assert main(_bundle(tmp_path / "old-check", *common, source=bad)) == 0
+    capsys.readouterr()
+    for source, code, count in ((good, 0, 0), (bad, 1, 14)):
+        folder = tmp_path / source.stem
+        assert main(_bundle(folder, *common, "--require-inner-rim", 5, 6,
+                            "--require-inner-rim", 6, 8, source=source)) == code
+        report = json.loads(capsys.readouterr().out)
+        rim, = report["comparisons"][0]["outline_check"]["inner_rims"]
+        assert rim["expected_pixels"] == 14 and rim["missing_pixels"] == count
+        assert rim["transparent_center_pixels"] == 6
+        assert report["outline_check_passed"] == (code == 0)
+        from PIL import Image
+        with Image.open(folder / "review.png") as png:
+            assert sum(pixel == (255, 148, 125) for pixel in png.getdata()) >= count * 16
+        assert _verify(folder) == 0
+        assert json.loads(capsys.readouterr().out)["checks"] == {"outline_check_passed": code == 0}
+
+
+def test_inner_rim_rejects_open_notch_and_hole_too_small(capsys, tmp_path):
+    shape = SOURCE / "llave-silueta.json"
+    output = tmp_path / "no-bundle"
+    assert main(_bundle(output, "--against", shape, "--outline-check", "--require-inner-rim", 14, 10,
+                        source=SOURCE / "llave-contorno.json")) == 1
+    assert "open notch" in json.loads(capsys.readouterr().err)["error"]
+    assert not output.exists()
+    tight = tmp_path / "tight.json"
+    tight.write_text(json.dumps({
+        "width": 5, "height": 5, "style": "lineless",
+        "ops": [{"op": "grid", "x": 1, "y": 1, "rows": ["xxx", "x.x", "xxx"], "colors": {"x": "#b45e30"}}],
+    }), encoding="utf-8")
+    assert main(_bundle(output, "--against", tight, "--outline-check", "--require-inner-rim", 2, 2,
+                        source=tight)) == 1
+    assert "widen the baseline hole" in json.loads(capsys.readouterr().err)["error"]
+    assert not output.exists()

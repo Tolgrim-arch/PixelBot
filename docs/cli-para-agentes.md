@@ -49,7 +49,7 @@ Para conservar la lámina y su informe juntos, usa `--bundle` **en lugar de**
 `-o` y elige un directorio nuevo:
 
 ```sh
-pixelai workflow preview samples/revision-de-fallos/llave-contorno.json --against samples/revision-de-fallos/llave-silueta.json --outline-check --keep-open 5 6 --keep-open 14 10 --profile item --mark-changes --bundle build/llave-revision --json
+pixelai workflow preview samples/revision-de-fallos/llave-contorno.json --against samples/revision-de-fallos/llave-silueta.json --outline-check --require-inner-rim 5 6 --keep-open 14 10 --profile item --mark-changes --bundle build/llave-revision --json
 pixelai workflow verify-preview build/llave-revision --json
 ```
 
